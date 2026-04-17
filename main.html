@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Distance Dashboard — Ultrasonic Monitoring</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+
+<style>
+  :root {
+    --bg-deep:     #0d1b2e;
+    --bg-card:     #152235;
+    --bg-card2:    #1a2d45;
+    --accent-blue: #3b9eff;
+    --accent-teal: #2ee8b5;
+    --accent-amber:#f0a500;
+    --accent-red:  #ff4d5a;
+    --text-main:   #e8f0ff;
+    --text-muted:  #5d7ea8;
+    --text-dim:    #3a5578;
+    --border:      rgba(59,158,255,0.12);
+    --glow-blue:   rgba(59,158,255,0.18);
+    --glow-teal:   rgba(46,232,181,0.15);
+    --font-display: 'Rajdhani', sans-serif;
+    --font-body:    'Inter', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-deep);
+    font-family: var(--font-body);
+    color: var(--text-main);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(59,158,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,158,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .page { position: relative; z-index: 1; padding: 20px 24px 28px; max-width: 1000px; margin: 0 auto; }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo-icon {
+    width: 42px; height: 42px;
+    border: 1.5px solid var(--accent-blue);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    box-shadow: 0 0 16px var(--glow-blue);
+  }
+
+  .logo-text { font-family: var(--font-display); }
+  .logo-text h1 { font-size: 26px; font-weight: 700; letter-spacing: 2px; color: var(--text-main); line-height: 1; }
+  .logo-text p  { font-size: 11px; font-weight: 400; color: var(--text-muted); letter-spacing: 1px; margin-top: 2px; }
+
+  .time-display {
+    font-family: var(--font-display);
+    font-size: 13px; font-weight: 500; color: var(--accent-blue);
+    letter-spacing: 1px;
+  }
+
+  .config-panel {
+    background: var(--bg-card2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .config-label { font-size: 11px; color: var(--text-muted); font-weight: 500; white-space: nowrap; }
+
+  .config-input {
+    background: rgba(13,27,46,0.8);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-main);
+    font-family: var(--font-body);
+    font-size: 12px;
+    padding: 6px 10px;
+    outline: none;
+    flex: 1; min-width: 160px;
+  }
+
+  .config-btn {
+    background: var(--accent-blue);
+    color: #fff;
+    border: none; border-radius: 6px;
+    font-family: var(--font-display);
+    font-size: 12px; font-weight: 600; letter-spacing: 1px;
+    padding: 7px 16px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .config-btn.disconnect {
+    background: rgba(255,77,90,0.2);
+    color: var(--accent-red);
+    border: 1px solid rgba(255,77,90,0.3);
+  }
+
+  .conn-status {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 12px; color: var(--text-muted);
+  }
+
+  .conn-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent-red);
+    transition: background 0.4s;
+  }
+
+  .conn-dot.connected { background: var(--accent-teal); box-shadow: 0 0 8px var(--glow-teal); }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card-label {
+    font-family: var(--font-display);
+    font-size: 11px; font-weight: 600; letter-spacing: 2px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .card-label .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent-blue); }
+
+  .metric-value {
+    font-family: var(--font-display);
+    font-size: 52px; font-weight: 700;
+    line-height: 1;
+    color: var(--text-main);
+    text-align: center;
+  }
+
+  .metric-unit {
+    font-family: var(--font-display);
+    font-size: 20px; font-weight: 400;
+    color: var(--text-muted);
+    margin-left: 5px;
+  }
+
+  .status-badge {
+    display: inline-block;
+    font-family: var(--font-display);
+    font-size: 12px; font-weight: 600; letter-spacing: 1px;
+    padding: 6px 14px; border-radius: 20px;
+    text-transform: uppercase;
+    margin-top: 12px;
+    text-align: center;
+  }
+
+  .center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .last-update {
+    text-align: center;
+    font-size: 10px; color: var(--text-dim);
+    margin-top: 6px;
+  }
+
+  .alert-bar {
+    display: flex; align-items: center; gap: 12px;
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin-bottom: 18px;
+    font-size: 12px; font-weight: 500;
+    opacity: 1;
+  }
+
+  .alert-safe {
+    background: rgba(46,232,181,0.08);
+    border: 1px solid rgba(46,232,181,0.25);
+    color: #2ee8b5;
+  }
+
+  .alert-warning {
+    background: rgba(240,165,0,0.08);
+    border: 1px solid rgba(240,165,0,0.25);
+    color: #f0a500;
+  }
+
+  .alert-danger {
+    background: rgba(255,77,90,0.1);
+    border: 1px solid rgba(255,77,90,0.3);
+    color: #ff8a94;
+  }
+
+  @media (max-width: 768px) {
+    .header { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .metric-value { font-size: 42px; }
+  }
+</style>
+</head>
+
+<body>
+<div class="page">
+
+  <!-- WS Config -->
+  <div class="config-panel">
+    <div class="config-label">Node-RED WebSocket:</div>
+    <input class="config-input" id="wsUrl" type="text" value="ws://localhost:1880/ws/distance" />
+    <button class="config-btn" id="connectBtn" onclick="toggleConnect()">CONNECT</button>
+    <div class="conn-status">
+      <div class="conn-dot" id="connDot"></div>
+      <span class="conn-label" id="connLabel">Disconnected</span>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div class="logo-icon">📡</div>
+      <div class="logo-text">
+        <h1>DISTANCE MONITOR</h1>
+        <p>ULTRASONIC SENSOR DASHBOARD</p>
+      </div>
+    </div>
+    <div class="time-display" id="clockDisplay">--:--:--</div>
+  </div>
+
+  <!-- Alert Bar -->
+  <div class="alert-bar alert-safe" id="alertBar">
+    <div class="alert-icon">✓</div>
+    <div class="alert-text" id="alertText">JARAK AMAN</div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="card">
+    <div class="card-label"><span class="dot"></span>Live Distance</div>
+
+    <div class="center">
+      <div class="metric-value" id="distanceVal">--<span class="metric-unit">cm</span></div>
+      <div id="distanceBadge" class="status-badge">MENUNGGU DATA</div>
+      <div class="last-update" id="lastUpdate">Menunggu data...</div>
+    </div>
+
+    <div style="position:relative;height:200px;margin-top:16px;">
+      <canvas id="distanceChart"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ================= STATE =================
+const state = {
+  distance: null,
+  history: {
+    labels: [],
+    values: []
+  }
+};
+
+const MAX_POINTS = 25;
+
+// ================= CLOCK =================
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clockDisplay').textContent =
+    now.toLocaleTimeString('id-ID', { hour12: false });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ================= CHART INIT =================
+const chartCtx = document.getElementById("distanceChart").getContext("2d");
+
+const distanceChart = new Chart(chartCtx, {
+  type: "line",
+  data: {
+    labels: state.history.labels,
+    datasets: [{
+      label: "Distance (cm)",
+      data: state.history.values,
+      fill: true,
+      backgroundColor: "rgba(59,158,255,0.12)",
+      borderColor: "#3b9eff",
+      borderWidth: 2,
+      tension: 0.35,
+      pointRadius: 0
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 250 },
+    plugins: { legend: { display: false } },
+    scales: {
+      x: {
+        ticks: { color: "#3a5578", maxTicksLimit: 6 },
+        grid: { color: "rgba(59,158,255,0.05)" }
+      },
+      y: {
+        ticks: { color: "#3a5578" },
+        grid: { color: "rgba(59,158,255,0.05)" }
+      }
+    }
+  }
+});
+
+// ================= STATUS LOGIC =================
+function getDistanceStatus(distance) {
+  if (distance > 50) return { label: "AMAN", color: "#2ee8b5", bg: "rgba(46,232,181,0.12)", alert: "alert-safe", text: "✓ JARAK AMAN" };
+  if (distance > 20) return { label: "MENDEKAT", color: "#f0a500", bg: "rgba(240,165,0,0.12)", alert: "alert-warning", text: "⚠ OBJEK MENDEKAT" };
+  return { label: "BAHAYA", color: "#ff4d5a", bg: "rgba(255,77,90,0.12)", alert: "alert-danger", text: "⚠ TERLALU DEKAT! BAHAYA" };
+}
+
+// ================= RENDER UI =================
+function render() {
+  const d = state.distance;
+
+  if (d === null) {
+    document.getElementById("distanceVal").innerHTML = `--<span class="metric-unit">cm</span>`;
+    document.getElementById("distanceBadge").textContent = "MENUNGGU DATA";
+    return;
+  }
+
+  document.getElementById("distanceVal").innerHTML = `${d.toFixed(1)}<span class="metric-unit">cm</span>`;
+
+  const info = getDistanceStatus(d);
+  const badge = document.getElementById("distanceBadge");
+
+  badge.textContent = info.label;
+  badge.style.color = info.color;
+  badge.style.background = info.bg;
+
+  const alertBar = document.getElementById("alertBar");
+  alertBar.className = "alert-bar " + info.alert;
+
+  document.getElementById("alertText").textContent = info.text;
+}
+
+// ================= PUSH DATA =================
+function pushPoint(distance) {
+  const now = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+  state.history.labels.push(now);
+  state.history.values.push(distance);
+
+  if (state.history.labels.length > MAX_POINTS) {
+    state.history.labels.shift();
+    state.history.values.shift();
+  }
+
+  distanceChart.data.labels = state.history.labels;
+  distanceChart.data.datasets[0].data = state.history.values;
+  distanceChart.update("none");
+
+  document.getElementById("lastUpdate").textContent =
+    "Update terakhir: " + new Date().toLocaleTimeString("id-ID");
+}
+
+// ================= WEBSOCKET =================
+let ws = null;
+
+function toggleConnect() {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.close();
+  } else {
+    connectWS();
+  }
+}
+
+function connectWS() {
+  const url = document.getElementById("wsUrl").value.trim();
+  if (!url) return;
+
+  const dot = document.getElementById("connDot");
+  const label = document.getElementById("connLabel");
+  const btn = document.getElementById("connectBtn");
+
+  label.textContent = "Menghubungkan...";
+  dot.classList.remove("connected");
+
+  ws = new WebSocket(url);
+
+  ws.onopen = () => {
+    dot.classList.add("connected");
+    label.textContent = "Connected";
+    btn.textContent = "DISCONNECT";
+    btn.classList.add("disconnect");
+  };
+
+  ws.onclose = () => {
+    dot.classList.remove("connected");
+    label.textContent = "Disconnected";
+    btn.textContent = "CONNECT";
+    btn.classList.remove("disconnect");
+    ws = null;
+  };
+
+  ws.onerror = () => {
+    label.textContent = "Error";
+  };
+
+  /*
+    FORMAT JSON dari Node-RED:
+    {
+      "distance": 25.4
+    }
+  */
+  ws.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data);
+
+      if (data.distance !== undefined) {
+        state.distance = parseFloat(data.distance);
+        render();
+        pushPoint(state.distance);
+      }
+
+    } catch (e) {
+      console.error("Invalid JSON:", e);
+    }
+  };
+}
+
+render();
+</script>
+
+</body>
+</html>
